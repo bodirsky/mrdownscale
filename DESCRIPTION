@@ -9,7 +9,7 @@ Authors@R: c(
     person("Jan Philipp", "Dietrich", , "dietrich@pik-potsdam.de", role = "aut",
            comment = c(affiliation = "Potsdam Institute for Climate Impact Research", ORCID = "0000-0002-4309-6431")),
     person("Benjamin Leon", "Bodirsky", , "bodirsky@pik-potsdam.de", role = "aut",
-           comment = c(affiliation = "Potsdam Institute for Climate Impact Research"))
+           comment = c(affiliation = "Potsdam Institute for Climate Impact Research", ORCID = "0000-0002-8242-6712"))
   )
 Description: Downscale and harmonize land use data (e.g. MAgPIE or WITCH)
     using high resolution reference data (e.g. LUH2v2h or LUH3).

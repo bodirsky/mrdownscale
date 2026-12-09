@@ -70,3 +70,30 @@ test_that("toolProjectFertilizerKgPerHa uses the input rate without target cropl
   expect_equal(as.vector(x["regone.2", , ]), c(30, 10, 0, 0, 0))
   expect_equal(as.vector(x["regone.3", , ]), c(50, 50, 0, 0, 0))
 })
+
+test_that("toolProjectFertilizerKgPerHa ignores target cropland below minTargetMha", {
+  cells <- c("regone.1", "regone.2", "regone.3")
+  landInput <- new.magpie(cells, inputYears, "c3ann", fill = 10)
+  # regone.1: input cropland appears only in 2040, regone.2 never, regone.3
+  # like regone.1 but with enough target cropland to calibrate the offset
+  landInput[c("regone.1", "regone.3"), inputYears < 2040, ] <- 0
+  landInput["regone.2", , ] <- 0
+  fertilizerInput <- .fertilizerTg(cells, list(regone.1 = c(0, 0, 0, 0, 0, 9, 8, 7),
+                                               regone.2 = rep(0, 8),
+                                               regone.3 = c(0, 0, 0, 0, 0, 9, 8, 7)))
+
+  fertilizerTarget <- new.magpie(cells, 2025, "fertilizer.c3ann", fill = 216)
+  # 30 ha of target cropland in regone.1 and regone.2, 2000 ha in regone.3
+  landTarget <- new.magpie(cells, 2025, "c3ann", fill = 0.00003)
+  landTarget["regone.3", , ] <- 0.002
+  landHarmonized <- new.magpie(cells, inputYears, "c3ann", fill = 5)
+
+  x <- toolProjectFertilizerKgPerHa(fertilizerTarget, landTarget, fertilizerInput, landInput,
+                                    landHarmonized, 2025)
+  # too little target cropland: offset 0, the input rate is used, held back to 2030
+  expect_equal(as.vector(x["regone.1", , ]), c(9, 9, 9, 8, 7))
+  # too little target cropland and never any input cropland: rate 0
+  expect_equal(as.vector(x["regone.2", , ]), rep(0, 5))
+  # enough target cropland: offset 216 - 9 from the first input year 2040
+  expect_equal(as.vector(x["regone.3", , ]), c(216, 216, 216, 215, 214))
+})

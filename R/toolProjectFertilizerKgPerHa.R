@@ -9,12 +9,15 @@
 #' Gaps in between are linearly interpolated, before the first and after the
 #' last year with input cropland the closest input rate is held.
 #'
-#' Where the target has cropland in the harmonization year but the input has
-#' not, the offset is taken from the most recent earlier year in which both
-#' have cropland, else from the target rate in the harmonization year and the
-#' input rate in the first later year with input cropland. If neither exists,
-#' the target rate of the harmonization year is held constant. Where the target
-#' has no cropland in the harmonization year the offset is zero.
+#' The target counts as having cropland of a crop group only from
+#' minTargetMha on, because a rate on a smaller area says too little to
+#' calibrate larger areas later. Where the target has cropland in the
+#' harmonization year but the input has not, the offset is taken from the most
+#' recent earlier year in which both have cropland, else from the target rate
+#' in the harmonization year and the input rate in the first later year with
+#' input cropland. If neither exists, the target rate of the harmonization year
+#' is held constant. Where the target has no cropland in the harmonization year
+#' the offset is zero.
 #'
 #' Rates are clamped at zero, capped at the threshold and set to zero where
 #' the harmonized land has no cropland of the crop group.
@@ -31,12 +34,15 @@
 #'   after the harmonization year
 #' @param harmonizationYear integer year the offset is measured in
 #' @param threshold maximum plausible rate in kg ha-1 yr-1
+#' @param minTargetMha smallest target cropland of a crop group in a cluster
+#'   in Mha that calibrates the offset, default 1000 ha
 #' @return projected fertilizer in kg ha-1 yr-1 for the input years after the
 #'   harmonization year, in the item order of fertilizerKgPerHaTarget
 #'
 #' @author Benjamin Bodirsky
 toolProjectFertilizerKgPerHa <- function(fertilizerKgPerHaTarget, landMhaTarget, fertilizerTgInput, landMhaInput,
-                                         landMhaHarmonized, harmonizationYear, threshold = 1200) {
+                                         landMhaHarmonized, harmonizationYear, threshold = 1200,
+                                         minTargetMha = 0.001) {
   hy <- harmonizationYear
   cells <- getItems(fertilizerKgPerHaTarget, 1)
   cropTypes <- getItems(fertilizerKgPerHaTarget, 3.2)
@@ -83,7 +89,7 @@ toolProjectFertilizerKgPerHa <- function(fertilizerKgPerHaTarget, landMhaTarget,
                       ifelse(!is.na(interpolated), interpolated,
                              ifelse(!is.na(prevRate), prevRate, nextRate)))
 
-  hasTarget <- .cropMha(landMhaTarget, targetYears) > 0
+  hasTarget <- .cropMha(landMhaTarget, targetYears) >= minTargetMha
   rateTarget <- .toArray(collapseDim(fertilizerKgPerHaTarget, dim = 3.1), targetYears)
   rateTargetHy <- .year(rateTarget, hy)
 

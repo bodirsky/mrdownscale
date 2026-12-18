@@ -16,12 +16,12 @@
 #' target rate of the harmonization year is held constant. Where the target has
 #' no cropland in the harmonization year the offset is zero.
 #'
-#' An offset calibrates only as much area as the smaller of the target and the
-#' input cropland of the year it comes from, the calibrated area. It is scaled
-#' by the reliability weight calibratedArea / (calibratedArea + anchorMha) and
-#' by min(1, calibratedArea / harmonizedArea(t)), so that thin calibrations fade
-#' out smoothly and growing the cropland cannot increase the fertilizer tonnage
-#' the offset adds.
+#' We only consider an offset valid for an area equal to the smaller of target
+#' and input cropland in the years used for calculating the offset. Therefore
+#' the offset is scaled by 1 - exp(-log(2) x calibratedArea / 0.001 Mha),
+#' which keeps half of it at 1000 ha and all of it at 100 kha. Additionally
+#' the offset is scaled by min(1, calibratedArea / harmonizedArea(t)), which
+#' stops the offset tonnage from growing with the cropland.
 #'
 #' Rates are clamped at zero, capped at the threshold and set to zero where
 #' the harmonized land has no cropland of the crop group.
@@ -38,15 +38,12 @@
 #'   after the harmonization year
 #' @param harmonizationYear integer year the offset is measured in
 #' @param threshold maximum plausible rate in kg ha-1 yr-1
-#' @param anchorMha calibrated area in Mha that carries half of the offset,
-#'   default 1000 ha
 #' @return projected fertilizer in kg ha-1 yr-1 for the input years after the
 #'   harmonization year, in the item order of fertilizerKgPerHaTarget
 #'
 #' @author Benjamin Bodirsky
 toolProjectFertilizerKgPerHa <- function(fertilizerKgPerHaTarget, landMhaTarget, fertilizerTgInput, landMhaInput,
-                                         landMhaHarmonized, harmonizationYear, threshold = 1200,
-                                         anchorMha = 0.001) {
+                                         landMhaHarmonized, harmonizationYear, threshold = 1200) {
   hy <- harmonizationYear
   cells <- getItems(fertilizerKgPerHaTarget, 1)
   cropTypes <- getItems(fertilizerKgPerHaTarget, 3.2)
@@ -122,7 +119,7 @@ toolProjectFertilizerKgPerHa <- function(fertilizerKgPerHaTarget, landMhaTarget,
   }
 
   .perYear <- function(x) x[, rep(1, length(yearsAfter)), , drop = FALSE]
-  weight <- calibratedMha / (calibratedMha + anchorMha)
+  weight <- toolFertilizerReliabilityWeight(calibratedMha)
   harmonizedMha <- .cropMha(landMhaHarmonized, yearsAfter)
   # cropland grown beyond the calibrated area must not add offset tonnage
   areaScale <- pmin(1, .perYear(calibratedMha) / harmonizedMha)
@@ -147,4 +144,8 @@ toolProjectFertilizerKgPerHa <- function(fertilizerKgPerHaTarget, landMhaTarget,
                     sets = getSets(fertilizerKgPerHaTarget), fill = 0)
   out[, , ] <- projected
   return(out)
+}
+
+toolFertilizerReliabilityWeight <- function(calibratedMha) {
+  return(1 - exp(-log(2) * calibratedMha / 0.001))
 }

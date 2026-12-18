@@ -9,11 +9,7 @@ inputYears <- c(2015, 2020, 2025, 2030, 2035, 2040, 2045, 2050)
   return(x)
 }
 
-# the reliability weight of a calibration area, see toolProjectFertilizerKgPerHa
-.weight <- function(calibratedMha) calibratedMha / (calibratedMha + 0.001)
-
-# anchor far below any cropland used here, so the weight stays one
-.noAnchor <- 10^-9
+.weight <- toolFertilizerReliabilityWeight
 
 test_that("toolProjectFertilizerKgPerHa keeps the rate offset and fills input gaps", {
   cells <- c("regone.1", "regone.2", "regone.3", "regone.4")
@@ -40,7 +36,7 @@ test_that("toolProjectFertilizerKgPerHa keeps the rate offset and fills input ga
   landHarmonized <- new.magpie(cells, inputYears, "c3ann", fill = 5)
 
   x <- toolProjectFertilizerKgPerHa(fertilizerTarget, landTarget, fertilizerInput, landInput,
-                                    landHarmonized, 2025, anchorMha = .noAnchor)
+                                    landHarmonized, 2025)
   expect_equal(getYears(x, as.integer = TRUE), c(2030, 2035, 2040, 2045, 2050))
   expect_equal(getItems(x, 3), "fertilizer.c3ann")
 
@@ -72,11 +68,37 @@ test_that("toolProjectFertilizerKgPerHa uses the input rate without target cropl
   landHarmonized["regone.3", inputYears >= 2040, ] <- 0
 
   x <- toolProjectFertilizerKgPerHa(fertilizerTarget, landTarget, fertilizerInput, landInput,
-                                    landHarmonized, 2025, anchorMha = .noAnchor)
+                                    landHarmonized, 2025)
   expect_equal(as.vector(x["regone.1", , ]), c(120, 140, 160, 180, 200))
   # offset 50 - 100, negative rates are clamped at zero
   expect_equal(as.vector(x["regone.2", , ]), c(30, 10, 0, 0, 0))
   expect_equal(as.vector(x["regone.3", , ]), c(50, 50, 0, 0, 0))
+})
+
+test_that("toolProjectFertilizerKgPerHa discounts the offset only near the anchor", {
+  cells <- c("regone.1", "regone.2")
+  # calibrated areas of 1000 ha, the anchor, and of 10 kha, ten times the anchor,
+  # on harmonized cropland of the same size so that only the weight scales them
+  areas <- c(0.001, 0.01)
+  landInput <- new.magpie(cells, inputYears, "c3ann", fill = 0)
+  landHarmonized <- new.magpie(cells, inputYears, "c3ann", fill = 0)
+  landTarget <- new.magpie(cells, 2025, "c3ann", fill = 0)
+  fertilizerInput <- new.magpie(cells, inputYears, "fertilizer.c3ann", fill = 0)
+  for (i in seq_along(cells)) {
+    landInput[cells[i], , ] <- areas[i]
+    landHarmonized[cells[i], , ] <- areas[i]
+    landTarget[cells[i], , ] <- areas[i]
+    fertilizerInput[cells[i], , ] <- 100 * areas[i] * 10^-3
+  }
+  # the target rate is 100 kg ha-1 yr-1 above the input rate of 100
+  fertilizerTarget <- new.magpie(cells, 2025, "fertilizer.c3ann", fill = 200)
+
+  x <- toolProjectFertilizerKgPerHa(fertilizerTarget, landTarget, fertilizerInput, landInput,
+                                    landHarmonized, 2025)
+  # the anchor keeps half of the offset
+  expect_equal(as.vector(x["regone.1", , ]), rep(150, 5))
+  # ten times the anchor keeps all of it, where the ratio form before it lost a tenth
+  expect_equal(as.vector(x["regone.2", , ]), rep(200, 5), tolerance = 0.002)
 })
 
 test_that("toolProjectFertilizerKgPerHa fades the offset out with a thin calibration area", {
@@ -101,13 +123,12 @@ test_that("toolProjectFertilizerKgPerHa fades the offset out with a thin calibra
 
   x <- toolProjectFertilizerKgPerHa(fertilizerTarget, landTarget, fertilizerInput, landInput,
                                     landHarmonized, 2025)
-  # a 30 ha calibration carries three percent of the offset, instead of none
-  expect_equal(.weight(0.00003), 0.03, tolerance = 0.02)
-  # and reaches the harmonized 500 ha scaled by its own share of it
+  # the 30 ha calibration keeps its two percent of the offset, spread over the
+  # harmonized 500 ha as the share of it its calibrated area covers
   expect_equal(as.vector(x["regone.1", , ]), c(9, 9, 9, 8, 7) + 207 * .weight(0.00003) * 0.00003 / 0.0005)
   # no input cropland in any year, the target rate is held
   expect_equal(as.vector(x["regone.2", , ]), rep(216, 5))
-  # 2000 ha of target cropland keep two thirds of the offset
+  # 2000 ha of target cropland keep three quarters of the offset
   expect_equal(as.vector(x["regone.3", , ]), c(9, 9, 9, 8, 7) + 207 * .weight(0.002))
 })
 

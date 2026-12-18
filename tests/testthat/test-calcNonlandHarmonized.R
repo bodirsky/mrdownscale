@@ -1,8 +1,7 @@
 nonlandItems <- c("bioh.primf", "bioh.secmf", "wood_harvest_area.primf", "wood_harvest_area.secmf",
                   "harvest_weight_type.roundwood", "harvest_weight_type.fuelwood", "fertilizer.c3ann")
 
-# the reliability weight of a calibration area, see toolProjectFertilizerKgPerHa
-.weight <- function(calibratedMha) calibratedMha / (calibratedMha + 0.001)
+.weight <- toolFertilizerReliabilityWeight
 
 test_that("calcNonlandHarmonized works with harmonization = absoluteChanges", {
   harmonizationYear <- 2020

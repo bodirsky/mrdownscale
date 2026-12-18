@@ -1,6 +1,8 @@
 nonlandItems <- c("bioh.primf", "bioh.secmf", "wood_harvest_area.primf", "wood_harvest_area.secmf",
                   "harvest_weight_type.roundwood", "harvest_weight_type.fuelwood", "fertilizer.c3ann")
 
+.weight <- toolFertilizerReliabilityWeight
+
 test_that("calcNonlandHarmonized works with harmonization = absoluteChanges", {
   harmonizationYear <- 2020
 
@@ -79,13 +81,14 @@ test_that("calcNonlandHarmonized works with harmonization = absoluteChanges", {
   expect_true(max(abs(x[, c(2010, 2020), ] - xTarget[, c(2010, 2020), ])) < 10^-5)
 
   # the rate offset of the harmonization year (500 - 4000 for reg.one,
-  # 400 - 5000 for reg.two) is added to the input rates: reg.one gets
-  # 5000 - 3500 = 1500 in 2025, capped at 1200, and 1000 in 2030, reg.two
-  # has no harmonized cropland in 2025 and gets 5500 - 4600 = 900 in 2030
+  # 400 - 5000 for reg.two), weighted by the 100 Mha that calibrate it, is added
+  # to the input rates: reg.one gets 5000 - 3500 in 2025, above the cap of 1200,
+  # and 4500 - 3500 in 2030, reg.two has no harmonized cropland in 2025 and gets
+  # 5500 - 4600 in 2030
   expect_equal(as.vector(x["reg.one", 2025, "fertilizer"]), 1200)
   expect_equal(as.vector(x["reg.two", 2025, "fertilizer"]), 0)
-  expect_equal(as.vector(x["reg.one", 2030, "fertilizer"]), 1000)
-  expect_equal(as.vector(x["reg.two", 2030, "fertilizer"]), 900)
+  expect_equal(as.vector(x["reg.one", 2030, "fertilizer"]), 4500 - 3500 * .weight(100))
+  expect_equal(as.vector(x["reg.two", 2030, "fertilizer"]), 5500 - 4600 * .weight(100))
   expect_true(all(is.finite(x)))
 
   # the parallel target 4500 + (4300 - 5500) = 3300 of the merged region
@@ -232,8 +235,8 @@ test_that("clusters with zero harvest area get no bioh for absoluteChanges", {
   # everything besides bioh and the harvest area stays as in the first test
   expect_equal(as.vector(x["reg.one", 2025, "fertilizer"]), 1200)
   expect_equal(as.vector(x["reg.two", 2025, "fertilizer"]), 0)
-  expect_equal(as.vector(x["reg.one", 2030, "fertilizer"]), 1000)
-  expect_equal(as.vector(x["reg.two", 2030, "fertilizer"]), 900)
+  expect_equal(as.vector(x["reg.one", 2030, "fertilizer"]), 4500 - 3500 * .weight(100))
+  expect_equal(as.vector(x["reg.two", 2030, "fertilizer"]), 5500 - 4600 * .weight(100))
   expect_equal(as.vector(x["reg.one", 2025, c("harvest_weight_type.roundwood",
                                               "harvest_weight_type.fuelwood")]), c(1, 3))
   expect_equal(as.vector(x["reg.one", 2025, "wood_harvest_area.primf"]), 0)
